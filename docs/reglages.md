@@ -30,7 +30,7 @@ Comment Localive entend : détection de la voix (Silero), transcription (Parakee
 | Volume dès qu'une voix est entendue | `vad.duck_early_level` | `0.4` | Pendant que Cornelius parle (1 = aucune baisse). De 0 à 1. |
 | Volume quand une personne lui parle | `vad.duck_level` | `0.12` | Une fois la voix confirmée (et l'écho écarté), le temps de décider. De 0 à 1. |
 | Vocabulaire des appareils après transcription | `asr.device_vocabulary` | non | Dans les nouvelles conversations, aide à reconnaître les noms et alias des appareils Home Assistant déclarés par le client. Un nom partagé demande une précision. Les sous-titres conservent les mots entendus. |
-| Processeur de la transcription | `asr.device` | `auto` | auto : la carte NVIDIA si elle est disponible, sinon le processeur. Choix : `auto`, `cuda`, `cpu`. Redémarrage. Avancé. |
+| Processeur de la transcription | `asr.device` | `auto` | auto : la carte NVIDIA si elle est disponible, puis le GPU d'un Mac Apple Silicon (mps), sinon le processeur. Choix : `auto`, `cuda`, `mps`, `cpu`. Redémarrage. Avancé. |
 | Modèle de transcription | `asr.model` | `moondream/parakeet-ultra` | moondream/parakeet-ultra (par défaut). Redémarrage. Avancé. |
 
 ## Fin de tour

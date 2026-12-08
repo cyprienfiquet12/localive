@@ -120,7 +120,53 @@ def test_llama_server_is_found_in_zip_and_nested_tar(tmp_path):
 def test_every_llama_asset_is_pinned():
     for (system, backend), (asset, size, sha) in install.LLAMA.items():
         assert install.LLAMA_TAG in asset and size > 1_000_000 and len(sha) == 64
-        assert system in ("win32", "linux") and backend in ("vulkan", "cuda", "cpu")
+        assert system in ("win32", "linux", "darwin")
+        assert backend in ("vulkan", "cuda", "cpu", "metal")
+
+
+def test_macos_auto_install_takes_the_metal_runtime(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(install.sys, "platform", "darwin")
+    monkeypatch.setattr(install.platform, "machine", lambda: "arm64")
+    config = load_config()
+    archive = tmp_path / "sample.tar.gz"
+    payload = tmp_path / "llama-b11960"
+    payload.mkdir()
+    (payload / "llama-server").write_text("x")
+    (payload / "libggml-metal.dylib").write_text("x")
+    with tarfile.open(archive, "w:gz") as bundle:
+        bundle.add(payload, arcname="llama-b11960")
+    asset = "llama-b11960-bin-macos-arm64.tar.gz"
+
+    def fetch(url, path, size, digest):
+        assert url.endswith("/b11960/" + asset) and size == 16_465_074
+        return archive
+
+    monkeypatch.setattr(install, "download", fetch)
+    folder = install.install_llama(config, "auto", "mps")
+    assert folder == ".runtime/llama/b11960-metal"
+    server = config.path(folder) / "llama-server"
+    assert server.is_file() and server.stat().st_mode & 0o111
+    assert (config.path(folder) / "libggml-metal.dylib").is_file()
+
+
+def test_macos_intel_is_refused(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(install.sys, "platform", "darwin")
+    monkeypatch.setattr(install.platform, "machine", lambda: "x86_64")
+    with pytest.raises(install.InstallError, match="Apple Silicon"):
+        install.install_llama(load_config(), "metal")
+
+
+def test_default_device_prefers_cuda_then_apple_gpu(monkeypatch):
+    monkeypatch.setattr(install, "nvidia_gpu", lambda: False)
+    monkeypatch.setattr(install.sys, "platform", "darwin")
+    monkeypatch.setattr(install.platform, "machine", lambda: "arm64")
+    assert install.default_device() == "mps"
+    monkeypatch.setattr(install.sys, "platform", "linux")
+    assert install.default_device() == "cpu"
+    monkeypatch.setattr(install, "nvidia_gpu", lambda: True)
+    assert install.default_device() == "cuda"
 
 
 def test_windows_cpu_install_and_auto_rerun_reuse_the_pinned_runtime(tmp_path, monkeypatch):

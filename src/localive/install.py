@@ -43,6 +43,9 @@ LLAMA = {
                         "64d57beb9abb637c177c6afb313760a0c0782224cac71e74869eed5b8f9a1ea4"),
     ("linux", "cpu"): ("llama-b11960-bin-ubuntu-x64.tar.gz", 22686210,
                        "31cc3a6bc638ac6c48dc4b1b74888f1eaadf3d14227c1e5f67daf9a49541d97a"),
+    # macOS Apple Silicon : Metal est intégré à la version arm64 de llama.cpp.
+    ("darwin", "metal"): ("llama-b11960-bin-macos-arm64.tar.gz", 16465074,
+                          "58e5a5e1d7c2bf66cedd9c29e0323f3e570660a70a1e2156d32eed08f4cc1e3c"),
 }  # fmt: skip
 _DEFAULT = BY_ID[DEFAULT_ID]
 BRAIN = (_DEFAULT.repo, _DEFAULT.file, _DEFAULT.folder)
@@ -143,6 +146,23 @@ def nvidia_gpu() -> bool:
     return result.returncode == 0 and bool(result.stdout.strip())
 
 
+def apple_silicon() -> bool:
+    return sys.platform == "darwin" and platform.machine() == "arm64"
+
+
+def default_device() -> str:
+    """Processeur de la transcription : CUDA, puis le GPU des Mac Apple Silicon, puis le CPU."""
+    if nvidia_gpu():
+        return "cuda"
+    return "mps" if apple_silicon() else "cpu"
+
+
+def _system() -> str:
+    if sys.platform == "win32":
+        return "win32"
+    return "darwin" if sys.platform == "darwin" else "linux"
+
+
 def _llama_server(folder: Path) -> Path | None:
     name = "llama-server.exe" if sys.platform == "win32" else "llama-server"
     return next((p for p in folder.rglob(name) if p.is_file()), None)
@@ -150,7 +170,7 @@ def _llama_server(folder: Path) -> Path | None:
 
 def install_llama(config: Config, backend: str, device: str = "cpu") -> str:
     """llama.cpp for this platform; returns the llama_dir to use (relative to the project)."""
-    system = "win32" if sys.platform == "win32" else "linux"
+    system = _system()
     if backend == "auto":
         current = config.path(config.brain.llama_dir)
         binary = current / ("llama-server.exe" if system == "win32" else "llama-server")
@@ -159,6 +179,8 @@ def install_llama(config: Config, backend: str, device: str = "cpu") -> str:
             return config.brain.llama_dir
         backend = "cuda" if system == "linux" and device == "cuda" and not shutil.which(
             "vulkaninfo") else "vulkan"
+        if system == "darwin":
+            backend = "metal"
         if config.file_values.get("brain", {}).get("llama_dir"):
             variant = current.name.removeprefix(f"{LLAMA_TAG}-")
             if (system, variant) in LLAMA and current == config.path(
@@ -170,6 +192,8 @@ def install_llama(config: Config, backend: str, device: str = "cpu") -> str:
         raise InstallError(f"llama.cpp {backend} n'est pas proposé ici ({sys.platform}).")
     if key[0] == "linux" and platform.machine() not in ("x86_64", "AMD64"):
         raise InstallError("Linux x86-64 seulement pour l'instant.")
+    if key[0] == "darwin" and not apple_silicon():
+        raise InstallError("macOS : Mac Apple Silicon (M1 et suivants) seulement.")
     asset, size, digest = LLAMA[key]
     target = config.path(f".runtime/llama/{LLAMA_TAG}-{backend}")
     if _llama_server(target):
@@ -321,9 +345,10 @@ def extra_brains(value: str) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="localive.install", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto",
+    parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto",
                         help="processeur de la transcription")
-    parser.add_argument("--llama", choices=["auto", "vulkan", "cuda", "cpu"], default="auto",
+    parser.add_argument("--llama", choices=["auto", "vulkan", "cuda", "cpu", "metal"],
+                        default="auto",
                         help="moteur du cerveau (Vulkan : toutes les cartes graphiques)")
     parser.add_argument("--skip-voice", action="store_true",
                         help="ne pas préparer Phonon (accès Hugging Face pas encore réglé)")
@@ -347,7 +372,7 @@ def main() -> None:
     for noisy in ("httpx", "httpcore", "huggingface_hub"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     config = load_config()
-    device = args.device if args.device != "auto" else ("cuda" if nvidia_gpu() else "cpu")
+    device = args.device if args.device != "auto" else default_device()
     try:
         say(f"llama.cpp {LLAMA_TAG}")
         llama_dir = install_llama(config, args.llama, device)

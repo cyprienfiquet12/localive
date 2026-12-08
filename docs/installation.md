@@ -91,6 +91,37 @@ Avec `--systemd` : `systemctl --user status localive`, `journalctl --user -u loc
 Pour qu'il démarre sans session ouverte : `sudo loginctl enable-linger $USER`.
 Sans service : `scripts/start.sh`.
 
+## macOS (Apple Silicon)
+
+Pour les Mac M1 et suivants. Le cerveau tourne sur la version Metal de llama.cpp, la
+transcription Parakeet sur le GPU Apple (MPS) ; si celui-ci refuse le modèle, Localive passe
+seul sur le processeur et l’écrit dans son journal. Prévoyez 16 Go de mémoire unifiée au
+moins, 24 Go pour garder le décideur d’outils.
+
+```bash
+brew install uv
+git clone https://github.com/lfpoulain/localive.git
+cd localive
+scripts/install-macos.sh --launchd
+```
+
+Options :
+
+| Option | Effet |
+|---|---|
+| `--device mps\|cpu` | Processeur de la transcription. Par défaut le GPU Apple (`mps`) |
+| `--launchd` | Démarre Localive à l’ouverture de session (service launchd) |
+| `--skip-voice` | Reporte Phonon |
+| `--models gemma-e4b,qwen3.5-4b` | Autres modèles de raisonnement (voir ci-dessous) |
+| `--no-tool-router` | Omet le routeur d’outils à l’installation (5,16 Go de moins) |
+
+Avec `--launchd` : journal dans `.runtime/logs/launchd.log`, arrêt avec
+`launchctl bootout gui/$(id -u)/fr.lesfreresp.localive`. Sans service : `scripts/start.sh`.
+
+Le cerveau peut aussi être servi par **Ollama** ou **LM Studio** déjà installés sur le Mac :
+dans l’administration, **Moteur du cerveau** → `ollama` ou `lmstudio` (voir
+[les réglages](reglages.md)). La recherche web demande Docker Desktop.
+
 ## Installer le décideur d’outils
 
 L’installation standard télécharge et vérifie `models/decision/vllm-d3-mini-Q8_0.gguf`.

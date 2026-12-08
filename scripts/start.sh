@@ -7,7 +7,7 @@ set -u
 cd "$(dirname "$0")/.."
 python=".venv/bin/python"
 if [ ! -x "$python" ]; then
-  echo "Installation manquante : scripts/install-linux.sh" >&2
+  echo "Installation manquante : scripts/install-linux.sh (Linux) ou scripts/install-macos.sh (macOS)" >&2
   exit 1
 fi
 args=("$@")

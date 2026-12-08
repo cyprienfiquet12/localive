@@ -57,3 +57,41 @@ def test_close_waits_for_native_inference_without_unloading_a_running_model():
         transcriber.close()
     assert future.result(timeout=2).text == "Bonjour."
     assert unloaded.wait(timeout=2)
+
+
+def _failing_on(device_failing):
+    opened = []
+
+    def fake_open(self, device):
+        opened.append(device)
+        if device == device_failing:
+            raise RuntimeError("unsupported on " + device)
+
+    return opened, fake_open
+
+
+def test_macos_falls_back_to_cpu_when_apple_gpu_refuses_parakeet(monkeypatch):
+    import localive.asr as asr
+
+    opened, fake_open = _failing_on("mps")
+    monkeypatch.setattr(asr.sys, "platform", "darwin")
+    monkeypatch.setattr(Transcriber, "_open", fake_open)
+    config = Config()
+    config.asr.device = "mps"
+    transcriber = Transcriber(config)
+    transcriber._load()
+    assert opened == ["mps", "cpu"]
+    assert transcriber.label.endswith("(Photon, cpu)")
+
+
+def test_other_platforms_do_not_hide_a_transcription_failure(monkeypatch):
+    import localive.asr as asr
+
+    opened, fake_open = _failing_on("cuda")
+    monkeypatch.setattr(asr.sys, "platform", "linux")
+    monkeypatch.setattr(Transcriber, "_open", fake_open)
+    config = Config()
+    config.asr.device = "cuda"
+    with pytest.raises(RuntimeError):
+        Transcriber(config)._load()
+    assert opened == ["cuda"]

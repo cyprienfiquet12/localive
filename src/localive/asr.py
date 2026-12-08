@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -52,14 +53,28 @@ class Transcriber:
         self._closed = False
         self.label = f"{config.asr.model} (Photon, {config.asr.device})"
 
-    def _load(self) -> None:
+    def _open(self, device: str) -> None:
         import moondream
 
-        started = time.perf_counter()
-        device = {} if self.config.asr.device == "auto" else {"device": self.config.asr.device}
-        self._speech = moondream.photon(self.config.asr.model, **device)
+        options = {} if device == "auto" else {"device": device}
+        self._speech = moondream.photon(self.config.asr.model, **options)
         self._speech.__enter__()
         self._decode(np.zeros(16000, dtype=np.float32))  # warm-up: first call compiles kernels
+
+    def _load(self) -> None:
+        started = time.perf_counter()
+        device = self.config.asr.device
+        try:
+            self._open(device)
+        except Exception:
+            # macOS : si le GPU Apple (MPS) refuse le modèle, le processeur prend le relais.
+            if sys.platform != "darwin" or device not in ("auto", "mps"):
+                raise
+            log.warning("Parakeet indisponible sur le GPU Apple (mps), essai sur le processeur",
+                        exc_info=True)
+            self._unload()
+            self._open("cpu")
+            self.label = f"{self.config.asr.model} (Photon, cpu)"
         log.info("Parakeet ready in %.1f s (%s)", time.perf_counter() - started, self.label)
 
     async def start(self) -> None:

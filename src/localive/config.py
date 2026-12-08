@@ -40,7 +40,7 @@ class VoiceConfig:
 @dataclass
 class AsrConfig:
     model: str = "moondream/parakeet-ultra"
-    device: str = "auto"  # auto | cuda | cpu
+    device: str = "auto"  # auto | cuda | mps | cpu
     device_vocabulary: bool = False
 
 
@@ -297,8 +297,8 @@ class Config:
             raise ValueError("Le port et le délai du décideur d’outils doivent être valides.")
         if self.voice.default not in {"female", "male"}:
             raise ValueError("voice.default must be 'female' or 'male'")
-        if self.asr.device not in {"auto", "cuda", "cpu"}:
-            raise ValueError("asr.device must be auto, cuda or cpu")
+        if self.asr.device not in {"auto", "cuda", "mps", "cpu"}:
+            raise ValueError("asr.device must be auto, cuda, mps or cpu")
         if self.turn.threads < 1:
             raise ValueError("turn.threads must be positive")
         if self.turn.goodbye_mode not in GOODBYE_MODES:

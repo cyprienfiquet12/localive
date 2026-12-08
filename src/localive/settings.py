@@ -104,8 +104,9 @@ SECTIONS: tuple[Section, ...] = (
                 "appareils Home Assistant déclarés par le client. Un nom partagé demande une "
                 "précision. Les sous-titres conservent les mots entendus."),
         Setting("asr.device", "Processeur de la transcription",
-                "auto : la carte NVIDIA si elle est disponible, sinon le processeur.",
-                ("auto", "cuda", "cpu"), restart=True, advanced=True),
+                "auto : la carte NVIDIA si elle est disponible, puis le GPU d'un Mac Apple "
+                "Silicon (mps), sinon le processeur.",
+                ("auto", "cuda", "mps", "cpu"), restart=True, advanced=True),
         Setting("asr.model", "Modèle de transcription",
                 "moondream/parakeet-ultra (par défaut).", restart=True, advanced=True),
     )),
