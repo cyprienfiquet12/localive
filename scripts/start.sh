@@ -16,9 +16,10 @@ for arg in "$@"; do
   if [ "$arg" != "--open" ]; then restart_args+=("$arg"); fi
 done
 while true; do
-  "$python" -m localive "${args[@]}"
+  # ${a[@]+"${a[@]}"} : le bash 3.2 de macOS refuse un tableau vide sous « set -u ».
+  "$python" -m localive ${args[@]+"${args[@]}"}
   code=$?
   [ "$code" -eq 75 ] || exit "$code"
   echo "Redémarrage demandé depuis l'administration…"
-  args=("${restart_args[@]}")
+  args=(${restart_args[@]+"${restart_args[@]}"})
 done
