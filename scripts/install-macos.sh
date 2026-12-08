@@ -39,8 +39,11 @@ echo "1/3 Environnement Python"
 command -v uv >/dev/null || { echo "uv est requis : brew install uv" >&2; exit 1; }
 python=".venv/bin/python"
 [ -x "$python" ] || uv venv --python 3.12 .venv
-# PyTorch pour macOS arm64 (PyPI) inclut déjà MPS, le GPU des puces Apple.
-uv pip install --python "$python" -e .
+# PyTorch pour macOS arm64 (PyPI) inclut déjà MPS, le GPU des puces Apple. Parakeet y passe par
+# kestrel-mps-torch-ext, compilé pour chaque version mineure de PyTorch : rester dans celles
+# qu'il connaît (2.9 à 2.14 aujourd'hui), sinon la transcription retombe sur le processeur.
+torch_mps="torch>=2.9,<2.15"
+uv pip install --python "$python" -e . "$torch_mps"
 if [ "$device" = "mps" ]; then
   if ! "$python" -c "import torch, sys; sys.exit(0 if torch.backends.mps.is_available() else 1)"; then
     echo "  PyTorch ne voit pas le GPU Apple (MPS) : transcription sur le processeur."
